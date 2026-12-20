@@ -4,7 +4,10 @@ A web application for creative teams to collect visual inspiration. Users search
 
 ## Live Demo
 
-The frontend is deployed and accessible. The backend uses localStorage for demonstration purposes (in production, this connects to PostgreSQL).
+- Frontend: `<your Vercel URL>`
+- Backend API: `<your Render URL>` (health check: `/health`)
+
+> The backend runs on a free Render instance, which sleeps after ~15 minutes idle. The first request after a sleep can take 30-60 seconds; the UI shows a clear "cannot reach the server" message with a retry if that happens.
 
 ## Tech Stack
 
@@ -40,31 +43,44 @@ The frontend is deployed and accessible. The backend uses localStorage for demon
 
 ### Prerequisites
 - Node.js 18+
-- PostgreSQL 14+ (or hosted alternative like Neon/Supabase)
+- PostgreSQL 14+ (local) or a hosted database (Neon / Supabase)
 
-### Backend
+### 1. Database
+```bash
+createdb moodboard
+psql moodboard < server/schema.sql      # or: cd server && npm run db:migrate
+```
+
+### 2. Backend
 ```bash
 cd server
-cp ../.env.example .env
-# Edit .env with your database URL and JWT secret
+cp ../.env.example .env                  # then set DATABASE_URL and JWT_SECRET
 npm install
-npm run dev
+npm run dev                              # http://localhost:3001
 ```
 
-### Frontend
+### 3. Frontend
 ```bash
+cp .env.example .env                     # only VITE_API_URL is used here
 npm install
-npm run dev
+npm run dev                              # http://localhost:3000
 ```
 
-### Database Setup
-```bash
-# Create the database
-createdb moodboard
+### Environment variables
+| Variable | Where | Purpose |
+|----------|-------|---------|
+| `DATABASE_URL` | backend | Postgres connection string |
+| `JWT_SECRET` | backend | Signs auth tokens (server will not start without it) |
+| `FRONTEND_URL` | backend | Allowed CORS origin(s), comma-separated |
+| `DATABASE_SSL` | backend | `true` for hosted Postgres that needs SSL |
+| `PORT` | backend | Port to listen on (Render sets this) |
+| `VITE_API_URL` | frontend | Backend base URL, baked in at build time |
 
-# Run the schema
-psql moodboard < server/schema.sql
-```
+## Deployment
+
+1. **Database (Neon/Supabase)**: create a project, copy the connection string, run `server/schema.sql` in its SQL editor (or `npm run db:migrate` with `DATABASE_URL` pointing at it).
+2. **Backend (Render, Web Service)**: root directory `server`, build `npm install && npm run build`, start `npm start`. Set `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL=<your Vercel URL>`, `NODE_ENV=production`.
+3. **Frontend (Vercel)**: framework Vite, build `npm run build`, output `dist`. Set `VITE_API_URL=<your Render URL>`. `vercel.json` rewrites all paths to `index.html` so deep links like `/boards/:id` work on refresh.
 
 ## API Endpoints
 
@@ -82,7 +98,8 @@ psql moodboard < server/schema.sql
 | GET | `/boards/:id` | Get a single board |
 | PUT | `/boards/:id` | Update a board |
 | DELETE | `/boards/:id` | Delete a board (cascades to pins) |
-| POST | `/boards/:id/pins` | Add artwork to board |
+| GET | `/boards/:id/pins` | List pins on a board |
+| POST | `/boards/:id/pins` | Save an artwork to a board |
 
 ### Pins
 | Method | Path | Description |
@@ -95,7 +112,20 @@ psql moodboard < server/schema.sql
 |--------|------|-------------|
 | GET | `/search?q=...&page=...&limit=...` | Search Art Institute collection |
 
-All endpoints except `/auth/*` require `Authorization: Bearer <token>` header.
+All endpoints except `/auth/*` and `/health` require an `Authorization: Bearer <token>` header.
+
+### Status codes and errors
+Every error is JSON: `{ "error": "message" }`.
+
+| Code | Meaning |
+|------|---------|
+| 200 / 201 | Success / created |
+| 400 | Validation failed (bad email, empty title, malformed JSON, ...) |
+| 401 | Missing, invalid or expired token; wrong login |
+| 403 | The board or pin exists but belongs to another user |
+| 404 | Board, pin or route does not exist |
+| 409 | Artwork is already pinned to that board |
+| 502 / 504 | The Art Institute API failed or timed out |
 
 ## Data Model
 
@@ -120,17 +150,15 @@ users (id, email UNIQUE, password_hash, created_at)
 
 5. **React + Vite**: Fast development experience with HMR. Vite's build output is optimized for static hosting (Vercel).
 
-6. **Tailwind CSS**: Utility-first approach for rapid UI development without managing separate CSS files.
+6. **403 vs 404 for other people's data**: A valid id owned by someone else returns 403 (as the brief specifies); a malformed or unknown id returns 404. Ownership is checked in one helper per resource so no route can forget it.
 
-## Current Demo Mode
+7. **Search proxy is defensive**: 8s timeout, upstream failures mapped to 502/504, results without an image dropped, and pagination capped at the 1,000 hits the Art Institute search endpoint will return. The frontend shows loading, empty, error (with retry) and paginated states.
 
-The deployed frontend uses localStorage to simulate the backend, allowing full functionality without a live server. The backend code in `server/` is production-ready and can be deployed separately.
-
-**Note**: If deployed on a free-tier host (e.g., Render), the backend may sleep after 15 minutes of inactivity. The first request after sleep may take 30-60 seconds.
+8. **Tailwind CSS**: Utility-first approach for rapid UI development without managing separate CSS files.
 
 ## What I Would Do Next
 
-1. **Image thumbnails on board cards**: Show a preview mosaic of the board's pins on the boards list page.
+1. **Automated API tests**: Supertest suite covering auth and the cross-user 403 cases.
 2. **Drag-and-drop reordering**: Allow users to reorder pins within a board.
 3. **Board sharing**: Let users share boards with specific people or make them public.
 4. **Tags/categories**: Add tags to boards for better organization.
