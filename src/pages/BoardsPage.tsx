@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
 import { Board } from '../types';
 import { Plus, MoreVertical, Edit2, Trash2, Image } from 'lucide-react';
 
 export default function BoardsPage() {
-  const { user } = useAuth();
   const [boards, setBoards] = useState<Board[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -15,10 +13,10 @@ export default function BoardsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchBoards = async () => {
-    if (!user) return;
     try {
       setIsLoading(true);
-      const data = await api.getBoards(user.id);
+      setError(null);
+      const data = await api.getBoards();
       setBoards(data);
     } catch (err: any) {
       setError(err.message);
@@ -29,12 +27,12 @@ export default function BoardsPage() {
 
   useEffect(() => {
     fetchBoards();
-  }, [user]);
+  }, []);
 
   const handleDelete = async (boardId: string) => {
-    if (!user || !confirm('Are you sure you want to delete this board? All pins will be lost.')) return;
+    if (!confirm('Are you sure you want to delete this board? All pins will be lost.')) return;
     try {
-      await api.deleteBoard(boardId, user.id);
+      await api.deleteBoard(boardId);
       setBoards(boards.filter(b => b.id !== boardId));
       setMenuOpen(null);
     } catch (err: any) {
@@ -104,14 +102,10 @@ export default function BoardsPage() {
         <BoardModal
           onClose={() => setShowCreateModal(false)}
           onSave={async (title, description) => {
-            if (!user) return;
-            try {
-              const newBoard = await api.createBoard(user.id, title, description);
-              setBoards([...boards, newBoard]);
-              setShowCreateModal(false);
-            } catch (err: any) {
-              setError(err.message);
-            }
+            // Errors propagate to the modal so they show next to the form
+            const newBoard = await api.createBoard(title, description);
+            setBoards(prev => [newBoard, ...prev]);
+            setShowCreateModal(false);
           }}
         />
       )}
@@ -121,14 +115,10 @@ export default function BoardsPage() {
           board={editingBoard}
           onClose={() => setEditingBoard(null)}
           onSave={async (title, description) => {
-            if (!user) return;
-            try {
-              const updated = await api.updateBoard(editingBoard.id, user.id, { title, description });
-              setBoards(boards.map(b => b.id === updated.id ? updated : b));
-              setEditingBoard(null);
-            } catch (err: any) {
-              setError(err.message);
-            }
+            const updated = await api.updateBoard(editingBoard.id, { title, description });
+            // PUT returns the bare board row, so keep the pin preview data we already have
+            setBoards(prev => prev.map(b => b.id === updated.id ? { ...b, ...updated } : b));
+            setEditingBoard(null);
           }}
         />
       )}
@@ -146,8 +136,16 @@ function BoardCard({ board, menuOpen, onMenuToggle, onEdit, onDelete }: {
   return (
     <div className="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-indigo-200 transition-all duration-200">
       <Link to={`/boards/${board.id}`} className="block">
-        <div className="aspect-video bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center">
-          <Image className="w-12 h-12 text-indigo-300" />
+        <div className="aspect-video bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center overflow-hidden">
+          {board.cover_images && board.cover_images.length > 0 ? (
+            <div className={`grid w-full h-full gap-0.5 ${board.cover_images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {board.cover_images.slice(0, 4).map((src, i) => (
+                <img key={i} src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
+              ))}
+            </div>
+          ) : (
+            <Image className="w-12 h-12 text-indigo-300" />
+          )}
         </div>
         <div className="p-4">
           <h3 className="font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
@@ -157,7 +155,7 @@ function BoardCard({ board, menuOpen, onMenuToggle, onEdit, onDelete }: {
             <p className="text-sm text-gray-500 mt-1 line-clamp-2">{board.description}</p>
           )}
           <p className="text-xs text-gray-400 mt-2">
-            Created {new Date(board.created_at).toLocaleDateString()}
+            {board.pin_count ?? 0} {board.pin_count === 1 ? 'pin' : 'pins'} · Created {new Date(board.created_at).toLocaleDateString()}
           </p>
         </div>
       </Link>
@@ -207,6 +205,11 @@ function BoardModal({ board, onClose, onSave }: {
       setError('Title is required');
       return;
     }
+    if (title.trim().length > 255) {
+      setError('Title must be at most 255 characters');
+      return;
+    }
+    setError('');
     setIsSaving(true);
     try {
       await onSave(title, description);

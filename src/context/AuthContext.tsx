@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from '../types';
-import { api } from '../api';
+import { api, TOKEN_KEY, USER_KEY, UNAUTHORIZED_EVENT } from '../api';
 
 interface AuthContextType {
   user: User | null;
@@ -9,6 +9,7 @@ interface AuthContextType {
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
+  isSubmitting: boolean;
   error: string | null;
   clearError: () => void;
 }
@@ -19,63 +20,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem('moodboard_token');
-    const savedUser = localStorage.getItem('moodboard_user');
+    const savedToken = localStorage.getItem(TOKEN_KEY);
+    const savedUser = localStorage.getItem(USER_KEY);
     if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+      try {
+        setUser(JSON.parse(savedUser));
+        setToken(savedToken);
+      } catch {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+      }
     }
     setIsLoading(false);
+
+    // Server said our token is invalid/expired -> drop the session
+    const onUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
   const login = async (email: string, password: string) => {
-    setIsLoading(true);
+    setIsSubmitting(true);
     setError(null);
     try {
       const response = await api.login(email, password);
       setToken(response.token);
       setUser(response.user);
-      localStorage.setItem('moodboard_token', response.token);
-      localStorage.setItem('moodboard_user', JSON.stringify(response.user));
+      localStorage.setItem(TOKEN_KEY, response.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(response.user));
     } catch (err: any) {
       setError(err.message || 'Login failed');
       throw err;
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
   const register = async (email: string, password: string) => {
-    setIsLoading(true);
+    setIsSubmitting(true);
     setError(null);
     try {
       const response = await api.register(email, password);
       setToken(response.token);
       setUser(response.user);
-      localStorage.setItem('moodboard_token', response.token);
-      localStorage.setItem('moodboard_user', JSON.stringify(response.user));
+      localStorage.setItem(TOKEN_KEY, response.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(response.user));
     } catch (err: any) {
       setError(err.message || 'Registration failed');
       throw err;
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
   const logout = () => {
     setToken(null);
     setUser(null);
-    localStorage.removeItem('moodboard_token');
-    localStorage.removeItem('moodboard_user');
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
   };
 
   const clearError = () => setError(null);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading, error, clearError }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading, isSubmitting, error, clearError }}>
       {children}
     </AuthContext.Provider>
   );

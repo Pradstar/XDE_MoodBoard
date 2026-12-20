@@ -1,16 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { api, searchArtworks } from '../api';
+import { api } from '../api';
 import { Board, ArtworkResult } from '../types';
 import { Search as SearchIcon, Plus, Check, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function SearchPage() {
-  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ArtworkResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [lastQuery, setLastQuery] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
@@ -21,9 +20,8 @@ export default function SearchPage() {
   const [showBoardPicker, setShowBoardPicker] = useState<string | null>(null);
 
   const fetchBoards = async () => {
-    if (!user) return;
     try {
-      const data = await api.getBoards(user.id);
+      const data = await api.getBoards();
       setBoards(data);
     } catch {
       // Silent fail for boards fetch
@@ -32,14 +30,14 @@ export default function SearchPage() {
 
   useEffect(() => {
     fetchBoards();
-  }, [user]);
+  }, []);
 
   const performSearch = useCallback(async (searchQuery: string, searchPage: number) => {
     if (!searchQuery.trim()) return;
     setIsSearching(true);
     setError(null);
     try {
-      const response = await searchArtworks(searchQuery, searchPage, 12);
+      const response = await api.searchArtworks(searchQuery, searchPage, 12);
       setResults(response.data);
       setTotalPages(response.total_pages);
       setTotal(response.total);
@@ -55,20 +53,21 @@ export default function SearchPage() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
+    setLastQuery(query);
     performSearch(query, 1);
   };
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
-    performSearch(query, newPage);
+    performSearch(lastQuery || query, newPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSaveToBoard = async (boardId: string, artwork: ArtworkResult) => {
-    if (!user) return;
     setSavingToBoard(artwork.id.toString());
     setSaveError(null);
     try {
-      await api.createPin(boardId, user.id, {
+      await api.createPin(boardId, {
         external_id: artwork.id,
         title: artwork.title,
         artist: artwork.artist,
@@ -77,6 +76,10 @@ export default function SearchPage() {
       setSavedItems(prev => new Set([...prev, `${artwork.id}-${boardId}`]));
       setShowBoardPicker(null);
     } catch (err: any) {
+      // 409 = already pinned to this board; reflect that in the UI too
+      if (err.status === 409) {
+        setSavedItems(prev => new Set([...prev, `${artwork.id}-${boardId}`]));
+      }
       setSaveError(err.message);
     } finally {
       setSavingToBoard(null);
@@ -120,6 +123,12 @@ export default function SearchPage() {
         <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
           <p className="text-red-700 text-sm">{error}</p>
+          <button
+            onClick={() => performSearch(lastQuery || query, page)}
+            className="ml-auto text-red-700 underline text-sm shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -140,7 +149,7 @@ export default function SearchPage() {
         </div>
       )}
 
-      {!isSearching && hasSearched && results.length === 0 && (
+      {!isSearching && hasSearched && !error && results.length === 0 && (
         <div className="text-center py-20 bg-white rounded-2xl border border-gray-200">
           <SearchIcon className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">No results found</h3>

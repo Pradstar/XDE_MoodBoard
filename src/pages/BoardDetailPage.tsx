@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
 import { Board, Pin } from '../types';
 import { ArrowLeft, Edit2, Trash2, X, Check, MessageSquare, Plus } from 'lucide-react';
 
 export default function BoardDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [board, setBoard] = useState<Board | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
@@ -18,18 +16,21 @@ export default function BoardDetailPage() {
   const [savingNote, setSavingNote] = useState(false);
 
   const fetchData = async () => {
-    if (!user || !id) return;
+    if (!id) return;
     try {
       setIsLoading(true);
+      setError(null);
       const [boardData, pinsData] = await Promise.all([
-        api.getBoard(id, user.id),
-        api.getPinsForBoard(id, user.id),
+        api.getBoard(id),
+        api.getPinsForBoard(id),
       ]);
       setBoard(boardData);
       setPins(pinsData);
     } catch (err: any) {
-      if (err.message === 'Access denied' || err.message === 'Board not found') {
-        navigate('/boards');
+      // Someone else's board (403) or a missing one (404): go back to the list
+      if (err.status === 403 || err.status === 404) {
+        navigate('/boards', { replace: true });
+        return;
       }
       setError(err.message);
     } finally {
@@ -39,24 +40,27 @@ export default function BoardDetailPage() {
 
   useEffect(() => {
     fetchData();
-  }, [user, id]);
+  }, [id]);
 
   const handleDeletePin = async (pinId: string) => {
-    if (!user || !confirm('Remove this pin from the board?')) return;
+    if (!confirm('Remove this pin from the board?')) return;
     try {
-      await api.deletePin(pinId, user.id);
-      setPins(pins.filter(p => p.id !== pinId));
+      await api.deletePin(pinId);
+      setPins(prev => prev.filter(p => p.id !== pinId));
     } catch (err: any) {
       setError(err.message);
     }
   };
 
   const handleSaveNote = async (pinId: string) => {
-    if (!user) return;
+    if (noteText.length > 1000) {
+      setError('Notes can be at most 1000 characters');
+      return;
+    }
     try {
       setSavingNote(true);
-      const updated = await api.updatePinNote(pinId, user.id, noteText);
-      setPins(pins.map(p => p.id === pinId ? updated : p));
+      const updated = await api.updatePinNote(pinId, noteText);
+      setPins(prev => prev.map(p => p.id === pinId ? updated : p));
       setEditingPin(null);
       setNoteText('');
     } catch (err: any) {
@@ -82,7 +86,10 @@ export default function BoardDetailPage() {
   if (!board) {
     return (
       <div className="text-center py-20">
-        <p className="text-gray-500">Board not found</p>
+        <p className="text-gray-500">{error || 'Board not found'}</p>
+        {error && (
+          <button onClick={fetchData} className="text-indigo-600 hover:underline mt-2 mr-4">Try again</button>
+        )}
         <Link to="/boards" className="text-indigo-600 hover:underline mt-2 inline-block">Back to boards</Link>
       </div>
     );

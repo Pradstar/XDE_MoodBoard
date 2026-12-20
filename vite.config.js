@@ -11,12 +11,5 @@ export default defineConfig({
     hmr: {
       port: 3000,
     },
-    proxy: {
-      '/artic-api': {
-        target: 'https://api.artic.edu',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/artic-api/, ''),
-      },
-    },
   },
 });

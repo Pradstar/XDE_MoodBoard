@@ -10,6 +10,9 @@ export interface Board {
   title: string;
   description: string;
   created_at: string;
+  /** Present on GET /boards and POST /boards */
+  pin_count?: number;
+  cover_images?: string[];
 }
 
 export interface Pin {
@@ -21,17 +24,6 @@ export interface Pin {
   image_url: string;
   note: string;
   created_at: string;
-}
-
-export interface ArtworkSearchResult {
-  id: number;
-  title: string;
-  artist_display: string;
-  image_id: string;
-  date_display?: string;
-  thumbnail?: {
-    alt_text?: string;
-  };
 }
 
 export interface ArtworkResult {
