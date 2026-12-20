@@ -1,10 +1,13 @@
 import pg from 'pg';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { config } from './config.js';
 
 const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: config.databaseUrl,
+  ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+});
+
+pool.on('error', (err) => {
+  console.error('Unexpected Postgres pool error:', err);
 });
 
 export default pool;
