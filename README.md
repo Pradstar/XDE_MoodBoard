@@ -138,31 +138,8 @@ users (id, email UNIQUE, password_hash, created_at)
         └── pins (id, board_id FK, external_id, title, artist, image_url, note, created_at)
               UNIQUE(board_id, external_id)
 ```
+Summary Made Using Git's Inbuilt AI
 
-## Key Decisions
-
-1. **JWT over sessions**: Stateless auth tokens make deployment simpler (no session store needed). Tokens expire in 7 days.
-
-2. **Backend proxy for Art API**: The Art Institute API is called from the backend, not the browser. This prevents CORS issues, allows rate limiting, and keeps the API contract clean.
-
-3. **Unique constraint on (board_id, external_id)**: Prevents the same artwork from being pinned twice to one board, enforced at the database level.
-
-4. **Cascade deletes**: Deleting a board removes all its pins. This is simpler than orphan management.
-
-5. **React + Vite**: Fast development experience with HMR. Vite's build output is optimized for static hosting (Vercel).
-
-6. **403 vs 404 for other people's data**: A valid id owned by someone else returns 403 (as the brief specifies); a malformed or unknown id returns 404. Ownership is checked in one helper per resource so no route can forget it.
-
-7. **Search proxy is defensive**: 8s timeout, upstream failures mapped to 502/504, results without an image dropped, and pagination capped at the 1,000 hits the Art Institute search endpoint will return. The frontend shows loading, empty, error (with retry) and paginated states.
-
-8. **Tailwind CSS**: Utility-first approach for rapid UI development without managing separate CSS files.
-
-## What I Would Do Next
-
-1. **Automated API tests**: Supertest suite covering auth and the cross-user 403 cases.
-2. **Drag-and-drop reordering**: Allow users to reorder pins within a board.
-3. **Board sharing**: Let users share boards with specific people or make them public.
-4. **Tags/categories**: Add tags to boards for better organization.
 5. **Full-text search on pins**: Search within your own saved pins.
 6. **Rate limiting**: Add rate limiting to the backend API (especially the search endpoint).
 7. **Image optimization**: Use the Art Institute's IIIF image API to serve appropriately sized images.
