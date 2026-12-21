@@ -140,9 +140,3 @@ users (id, email UNIQUE, password_hash, created_at)
 ```
 Summary Made Using Git's Inbuilt AI
 
-5. **Full-text search on pins**: Search within your own saved pins.
-6. **Rate limiting**: Add rate limiting to the backend API (especially the search endpoint).
-7. **Image optimization**: Use the Art Institute's IIIF image API to serve appropriately sized images.
-8. **Offline support**: Add a service worker for offline access to boards.
-9. **Testing**: Add unit tests for the API and integration tests for critical flows.
-10. **CI/CD**: GitHub Actions for automated testing and deployment.
