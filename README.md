@@ -111,8 +111,9 @@ npm run dev                              # http://localhost:3000
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/search?q=...&page=...&limit=...` | Search Art Institute collection |
+| GET | `/images/:imageId?w=843` | Public image proxy (the museum's image server returns 403 for images embedded directly from other sites) |
 
-All endpoints except `/auth/*` and `/health` require an `Authorization: Bearer <token>` header.
+All endpoints except `/auth/*`, `/health` and `/images/*` require an `Authorization: Bearer <token>` header.
 
 ### Status codes and errors
 Every error is JSON: `{ "error": "message" }`.

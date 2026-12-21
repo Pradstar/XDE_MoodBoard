@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, imageSrc } from '../api';
 import { Board } from '../types';
 import { Plus, MoreVertical, Edit2, Trash2, Image } from 'lucide-react';
 
@@ -140,7 +140,7 @@ function BoardCard({ board, menuOpen, onMenuToggle, onEdit, onDelete }: {
           {board.cover_images && board.cover_images.length > 0 ? (
             <div className={`grid w-full h-full gap-0.5 ${board.cover_images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
               {board.cover_images.slice(0, 4).map((src, i) => (
-                <img key={i} src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
+                <img key={i} src={imageSrc(src)} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
               ))}
             </div>
           ) : (

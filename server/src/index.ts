@@ -5,6 +5,7 @@ import authRoutes from './routes/auth.js';
 import boardRoutes from './routes/boards.js';
 import pinRoutes from './routes/pins.js';
 import searchRoutes from './routes/search.js';
+import imageRoutes from './routes/images.js';
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use('/auth', authRoutes);
 app.use('/boards', boardRoutes);
 app.use('/pins', pinRoutes);
 app.use('/search', searchRoutes);
+app.use('/images', imageRoutes);
 
 // Unknown routes -> consistent JSON 404
 app.use((_req, res) => {

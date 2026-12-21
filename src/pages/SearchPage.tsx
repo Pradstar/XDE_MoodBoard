@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { api } from '../api';
+import { api, imageSrc } from '../api';
 import { Board, ArtworkResult } from '../types';
 import { Search as SearchIcon, Plus, Check, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -167,10 +167,10 @@ export default function SearchPage() {
               <div key={artwork.id} className="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-200">
                 <div className="relative aspect-square overflow-hidden bg-gray-100">
                   <img
-                    src={artwork.image_url}
+                    src={imageSrc(artwork.image_url)}
                     alt={artwork.title}
                     className="w-full h-full object-cover"
-                    loading="lazy"
+                    loading="lazy" referrerPolicy="no-referrer"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" fill="%23f3f4f6"><rect width="400" height="400"/><text x="50%" y="50%" text-anchor="middle" fill="%239ca3af" font-size="14">Image unavailable</text></svg>';
                     }}

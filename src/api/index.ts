@@ -7,6 +7,16 @@ export const USER_KEY = 'moodboard_user';
 /** Fired on window when the server rejects our token, so AuthContext can log out. */
 export const UNAUTHORIZED_EVENT = 'moodboard:unauthorized';
 
+/**
+ * The Art Institute's image server returns 403 for images embedded directly from
+ * another site, so saved/search image URLs are loaded through our backend's /images route.
+ * The database keeps the original canonical URL; we rewrite it only at display time.
+ */
+export function imageSrc(url: string): string {
+  const m = url.match(/^https:\/\/www\.artic\.edu\/iiif\/2\/([0-9a-f-]{36})\/full\/(\d+),\/0\/default\.jpg$/i);
+  return m ? `${API_URL}/images/${m[1]}?w=${m[2]}` : url;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {

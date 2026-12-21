@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { api, imageSrc } from '../api';
 import { Board, Pin } from '../types';
 import { ArrowLeft, Edit2, Trash2, X, Check, MessageSquare, Plus } from 'lucide-react';
 
@@ -148,10 +148,10 @@ export default function BoardDetailPage() {
             <div key={pin.id} className="group bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-200">
               <div className="relative aspect-square overflow-hidden bg-gray-100">
                 <img
-                  src={pin.image_url}
+                  src={imageSrc(pin.image_url)}
                   alt={pin.title}
                   className="w-full h-full object-cover"
-                  loading="lazy"
+                  loading="lazy" referrerPolicy="no-referrer"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" fill="%23f3f4f6"><rect width="400" height="400"/><text x="50%" y="50%" text-anchor="middle" fill="%239ca3af" font-size="14">Image unavailable</text></svg>';
                   }}
